@@ -1,0 +1,14 @@
+[connection]
+id=haos-eth
+uuid=3a4b41cc-faf0-4c7b-8494-f1b6bd27b6d3
+type=802-3-ethernet
+
+[match]
+driver=stmmac
+
+[ipv4]
+method=auto
+dns=223.5.5.5;119.29.29.29;
+
+[ipv6]
+method=auto

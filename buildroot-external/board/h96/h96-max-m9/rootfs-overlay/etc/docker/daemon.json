@@ -1,0 +1,10 @@
+{
+    "log-driver": "journald",
+    "log-opts": {
+        "tag": "{{.Name}}"
+    },
+    "data-root": "/mnt/data/docker",
+    "bip": "172.30.232.1/23",
+    "ipv6": true,
+    "registry-mirrors": ["https://d.fashgh.com/"]
+}

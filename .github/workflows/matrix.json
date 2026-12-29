@@ -82,5 +82,11 @@
     "defconfig": "green",
     "architecture": "aarch64",
     "label": "board/green"
+  },
+  {
+    "id": "h96-max-m9",
+    "defconfig": "h96_max_m9",
+    "architecture": "aarch64",
+    "label": "board/h96"
   }
 ]

@@ -1,0 +1,35 @@
+--- a/arch/arm/mach-rockchip/boot_mode.c
++++ b/arch/arm/mach-rockchip/boot_mode.c
+@@ -43,7 +43,32 @@
+ 	unsigned int val;
+ 	struct udevice *dev;
+ 	struct uclass *uc;
++	struct ofnode_phandle_args args;
++	ofnode node, button;
+ 	int ret;
++	int uV;
++	u32 thresh;
++
++	/*
++	 * Preferred path: the vendor-style "adc-keys" binding. The button
++	 * node names the ADC via io-channels and carries the press
++	 * threshold in microvolts, so detection is independent of the ADC
++	 * node name and of the hard-coded raw-code window below.
++	 */
++	node = ofnode_path("/adc-keys");
++	if (ofnode_valid(node) &&
++	    !ofnode_parse_phandle_with_args(node, "io-channels",
++					   "#io-channel-cells", 0, 0, &args)) {
++		thresh = 1750;
++		button = ofnode_first_subnode(node);
++		if (ofnode_valid(button))
++			ofnode_read_u32(button, "press-threshold-microvolt",
++					&thresh);
++		if (!uclass_get_device_by_ofnode(UCLASS_ADC, args.node, &dev) &&
++		    !adc_channel_single_shot(dev->name, args.args[0], &val) &&
++		    !adc_raw_to_uV(dev, val, &uV))
++			return uV >= 0 && (unsigned int)uV <= thresh;
++	}
+ 
+ 	ret = uclass_get(UCLASS_ADC, &uc);
+ 	if (ret)
