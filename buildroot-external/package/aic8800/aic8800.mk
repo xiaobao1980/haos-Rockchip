@@ -11,7 +11,7 @@
 # buildroot rsync this directory into the build tree, so keep it stripped of
 # *.o/.cmd/*.ko leftovers.
 AIC8800_VERSION = 5.0+git20260123.5f7be68d-12-haos1
-AIC8800_SITE = /home/xiaobao/dist/aic8800-src
+AIC8800_SITE = /cache/dist/aic8800-src
 AIC8800_SITE_METHOD = local
 AIC8800_LICENSE = GPL-2.0 (driver), Proprietary (firmware)
 
