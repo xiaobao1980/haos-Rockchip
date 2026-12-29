@@ -1,0 +1,21 @@
+[Unit]
+Description=AIC8800D80 UART Bluetooth (hciattach ttyS4)
+# The BT side of the combo chip only answers HCI after the WiFi driver has
+# uploaded its firmware, so wait for wlan0 first (Armbian board evidence:
+# without the fdrv, hciattach resets into a dead hci0 with an all-zero
+# BD_ADDR). Then attach the UART and unblock the soft rfkill switch.
+After=dev-ttyS4.device
+Wants=dev-ttyS4.device
+Before=bluetooth.service
+ConditionPathExists=/usr/bin/hciattach
+
+[Service]
+Type=simple
+ExecStartPre=/bin/sh -c 'i=0; while [ $i -lt 90 ]; do [ -e /sys/class/net/wlan0 ] && break; i=$((i+1)); sleep 1; done; exit 0'
+ExecStart=/usr/bin/hciattach -n -s 1500000 /dev/ttyS4 any 1500000 flow nosleep
+Restart=on-failure
+RestartSec=2
+ExecStartPost=-/bin/sh -c 'i=0; while [ $i -lt 20 ]; do for r in /sys/class/rfkill/rfkill*; do [ -e "$r/type" ] || continue; grep -q bluetooth "$r/type" 2>/dev/null && echo 1 > "$r/state"; done; [ -e /sys/class/bluetooth/hci0 ] && break; i=$((i+1)); sleep 0.5; done; exit 0'
+
+[Install]
+WantedBy=multi-user.target

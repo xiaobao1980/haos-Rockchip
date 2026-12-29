@@ -1,0 +1,7 @@
+config BR2_PACKAGE_AIC8800
+	bool "AIC8800 SDIO WiFi/BT combo"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Out-of-tree driver for the AICSemi AIC8800D80 SDIO combo chip
+	  (aic8800_bsp + aic8800_fdrv), its firmware, and the hciattach
+	  service for the UART Bluetooth side. Source: radxa-pkg/aic8800.
