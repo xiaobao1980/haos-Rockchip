@@ -1,11 +1,11 @@
 #!/bin/bash
 
 function haos_image_name() {
-    echo "${BINARIES_DIR}/${HAOS_ID}_${BOARD_ID}-$(haos_version).${1}"
+    echo "${BINARIES_DIR}/${HAOS_ID}_${BOARD_ID}-$(haos_version)${IMAGE_SUFFIX:+-${IMAGE_SUFFIX}}.${1}"
 }
 
 function haos_image_basename() {
-    echo "${BINARIES_DIR}/${HAOS_ID}_${BOARD_ID}-$(haos_version)"
+    echo "${BINARIES_DIR}/${HAOS_ID}_${BOARD_ID}-$(haos_version)${IMAGE_SUFFIX:+-${IMAGE_SUFFIX}}"
 }
 
 function haos_rauc_compatible() {
