@@ -4,15 +4,14 @@
 #
 ################################################################################
 
-# Local copy of the Armbian DKMS tree (radxa-pkg/aic8800 tag
-# 5.0+git20260123.5f7be68d-12 plus its debian patches), the exact source that
-# compiled clean against 6.18.70. The raw github tag archive is missing those
-# patches and fails on the 6.18 cfg80211/timer APIs. SITE_METHOD=local makes
-# buildroot rsync this directory into the build tree, so keep it stripped of
-# *.o/.cmd/*.ko leftovers.
 AIC8800_VERSION = 5.0+git20260123.5f7be68d-12-haos1
-AIC8800_SITE = /home/xiaobao/dist/aic8800-src
-AIC8800_SITE_METHOD = local
+
+# Armbian DKMS tree (radxa-pkg/aic8800 5.0+git20260123.5f7be68d-12 + debian
+# patches + 6.18 API fix), committed as tar.gz next to this file so the same
+# source builds on any machine (SITE_METHOD=file).
+AIC8800_SITE = file://$(BR2_EXTERNAL_HAOS_PATH)/package/aic8800
+AIC8800_SITE_METHOD = file
+AIC8800_SOURCE = aic8800-src.tar.gz
 AIC8800_LICENSE = GPL-2.0 (driver), Proprietary (firmware)
 
 AIC8800_MODULE_SUBDIRS = SDIO/driver_fw/driver/aic8800
