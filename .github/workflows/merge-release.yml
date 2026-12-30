@@ -79,7 +79,7 @@ jobs:
             sha256sum haos_*
             echo '```'
           } > /tmp/notes.md
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$VEN_SHA" \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Home Assistant OS ${MAIN} —— H96 Max M9 双内核版" --notes-file /tmp/notes.md
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" haos_* --clobber
           echo "RELEASE=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
