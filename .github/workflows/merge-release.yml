@@ -82,4 +82,10 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Home Assistant OS ${MAIN} —— H96 Max M9 双内核版" --notes-file /tmp/notes.md
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" haos_* --clobber
+          # 只保留最新一条双内核 Release，删除其余 h96-* 旧版（含 tag）
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' \
+            | grep '^h96-' | grep -vx "$TAG" | while read -r OLD; do
+              echo "删除旧 Release: $OLD"
+              gh release delete "$OLD" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            done
           echo "RELEASE=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
