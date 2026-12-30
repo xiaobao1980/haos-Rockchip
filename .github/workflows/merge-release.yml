@@ -1,0 +1,85 @@
+name: 合并双分支发布
+
+# 用途：取 dev 与 vendor_6.1.172 各自最近一次成功的「OS build」产物，
+#       合并成一个「Home Assistant OS <主版本> —— H96 Max M9 双内核版」Release。
+# 触发：手动 (Actions 页 → 此工作流 → Run workflow)，可从任意一条分支触发，效果相同。
+# 输入：tag_suffix 可选，默认当天 UTC 日期 (YYYYMMDD)；tag 已存在时自动追加时分秒。
+on:
+  workflow_dispatch:
+    inputs:
+      tag_suffix:
+        description: 'Release tag 后缀（默认当天日期，如 20261230）'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    name: Merge dual-kernel images into one release
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Collect artifacts and publish
+        run: |
+          set -e
+          pick_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yaml/runs?branch=$1&status=completed&per_page=20" \
+              --jq '.workflow_runs[] | select(.conclusion=="success") | .id' | head -1
+          }
+          fetch() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts" \
+              --json id,name --jq '.[] | select(.name|startswith("haos")) | "\(.id) \(.name)"' |
+            while read -r aid aname; do
+              echo "downloading $aname"
+              curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+                "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$aid/zip" -o "$aname"
+            done
+          }
+          DEV_RUN=$(pick_run dev)
+          VEN_RUN=$(pick_run vendor_6.1.172)
+          [ -n "$DEV_RUN" ] && [ -n "$VEN_RUN" ] || { echo "找不到成功的双分支构建 run"; exit 1; }
+          echo "dev run: $DEV_RUN / vendor run: $VEN_RUN"
+          DEV_SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$DEV_RUN" --jq .head_sha)
+          VEN_SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VEN_RUN" --jq .head_sha)
+          fetch "$DEV_RUN"
+          fetch "$VEN_RUN"
+          ls -l haos_*
+          MAIN=$(ls haos_h96-max-m9-*-mainline.img.xz | sed -E 's/^haos_h96-max-m9-([0-9.]+)\.dev[0-9]+-mainline\.img\.xz$/\1/')
+          SUFFIX="${{ inputs.tag_suffix }}"
+          [ -z "$SUFFIX" ] && SUFFIX=$(date -u +%Y%m%d)
+          TAG="h96-${MAIN}-${SUFFIX}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            TAG="${TAG}-$(date -u +%H%M%S)"
+          fi
+          {
+            echo "# Home Assistant OS ${MAIN} —— H96 Max M9（RK3576）双内核版"
+            echo
+            echo "| 产物 | 内核 | 特点 |"
+            echo "|---|---|---|"
+            echo "| \`-mainline.img.xz\` / \`.raucb\` | 主线 6.18.70（dev 分支） | 完整 mainline 图形栈与生态，镜像较大 |"
+            echo "| \`-vendor.img.xz\` / \`.raucb\` | 厂商 6.1.172（vendor_6.1.172 分支） | rkmpp / RGA / RKNN NPU 全家桶 |"
+            echo
+            echo "## 使用方式"
+            echo
+            echo "- **首次烧写**：解压 \`.img.xz\` 后用 balenaEtcher / \`dd\` 写 microSD，或 fastboot / Maskrom 烧 eMMC。"
+            echo "- **系统内更新**：\`.raucb\` 可通过 HAOS RAUC 通道就地更新（同 bootloader 前提下）。"
+            echo
+            echo "## 构建溯源"
+            echo
+            echo "- mainline：run ${DEV_RUN} @ \`${DEV_SHA:0:7}\`"
+            echo "- vendor：run ${VEN_RUN} @ \`${VEN_SHA:0:7}\`"
+            echo "- 由 merge-release.yml 自动合并发布（$(date -u +'%Y-%m-%d %H:%M') UTC）"
+            echo
+            echo "## SHA256"
+            echo
+            echo '```'
+            sha256sum haos_*
+            echo '```'
+          } > /tmp/notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$VEN_SHA" \
+            --title "Home Assistant OS ${MAIN} —— H96 Max M9 双内核版" --notes-file /tmp/notes.md
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" haos_* --clobber
+          echo "RELEASE=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
