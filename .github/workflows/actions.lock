@@ -16,12 +16,11 @@ workflows:
         - 'actions/github-script@v9.0.0'
         - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
-        - 'docker/build-push-action@v7.4.0'
-        - 'docker/login-action@v4.8.0'
-        - 'docker/setup-buildx-action@v4.4.1'
         - 'home-assistant/actions@2026.11.0'
         - 'shogo82148/actions-upload-release-asset@v1.10.7'
         - 'sigstore/cosign-installer@v4.1.4'
+    '.github/workflows/cleanup-all-runs.yml':
+        - 'actions/github-script@v9.0.0'
     '.github/workflows/label-actions.yml':
         - 'dessant/label-actions@v5.0.3'
     '.github/workflows/lock.yml':
@@ -87,21 +86,6 @@ dependencies:
         commit: 'sha1-89ae32b08ed1a541efecbab17912962a5e38981c'
         owner_id: 7513068
         repo_id: 113918130
-    'docker/build-push-action@v7.4.0':
-        ref: 'v7.4.0'
-        commit: 'sha1-c3c9e263c25d99ce0380d002d59b67737d91b0dc'
-        owner_id: 5429470
-        repo_id: 241092383
-    'docker/login-action@v4.8.0':
-        ref: 'v4.8.0'
-        commit: 'sha1-8aa5831fb8d48d8f76594c7ddde61ae58019f550'
-        owner_id: 5429470
-        repo_id: 287743349
-    'docker/setup-buildx-action@v4.4.1':
-        ref: 'v4.4.1'
-        commit: 'sha1-f87e5991a6d7451dcb8d9637bfbc97413f497069'
-        owner_id: 5429470
-        repo_id: 288485773
     'hadolint/hadolint-action@v3.5.0':
         ref: 'v3.5.0'
         commit: 'sha1-06be81baf89a55ffd0e24b8f04a4185738dd3387'
