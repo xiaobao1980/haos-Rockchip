@@ -25,6 +25,7 @@ workflows:
         - 'dessant/label-actions@v5.0.3'
     '.github/workflows/lock.yml':
         - 'dessant/lock-threads@v6.0.2'
+    '.github/workflows/merge-release.yml': []
     '.github/workflows/pr-checks.yml':
         - 'actions/checkout@v7.0.1'
         - 'hadolint/hadolint-action@v3.5.0'
