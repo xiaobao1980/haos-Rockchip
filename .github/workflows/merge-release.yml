@@ -31,7 +31,7 @@ jobs:
           }
           fetch() {
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts" \
-              --json id,name --jq '.[] | select(.name|startswith("haos")) | "\(.id) \(.name)"' |
+              --jq '.artifacts[] | select(.name|startswith("haos")) | "\(.id) \(.name)"' |
             while read -r aid aname; do
               echo "downloading $aname"
               curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
