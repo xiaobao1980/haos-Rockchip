@@ -4,6 +4,8 @@ name: 合并双分支发布
 #       合并成一个「Home Assistant OS <主版本> —— H96 Max M9 双内核版」Release。
 # 触发：手动 (Actions 页 → 此工作流 → Run workflow)，可从任意一条分支触发，效果相同。
 # 输入：tag_suffix 可选，默认当天 UTC 日期 (YYYYMMDD)；tag 已存在时自动追加时分秒。
+#       rebuild 勾选后先自动触发两条分支的 build（boards=h96-max-m9），
+#       等双绿后直接取新产物合并发布，一条工作流跑完「构建+发布」全流程。
 on:
   workflow_dispatch:
     inputs:
@@ -11,17 +13,74 @@ on:
         description: 'Release tag 后缀（默认当天日期，如 20261230）'
         required: false
         type: string
+      rebuild:
+        description: '先自动触发 dev / vendor 两条构建（约 2~3 小时），完成后合并发布'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   merge:
     name: Merge dual-kernel images into one release
     runs-on: ubuntu-latest
+    timeout-minutes: 340
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Trigger branch builds and wait
+        if: ${{ inputs.rebuild }}
+        run: |
+          set -e
+          latest_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yaml/runs?branch=$1&per_page=1" \
+              --jq '.workflow_runs[0].id' 2>/dev/null || echo ""
+          }
+          capture_new() {
+            local branch=$1 before=$2 rid=""
+            for i in $(seq 1 30); do
+              rid=$(latest_run "$branch")
+              if [ -n "$rid" ] && [ "$rid" != "$before" ]; then echo "$rid"; return 0; fi
+              sleep 5
+            done
+            echo "未能捕获 $branch 新触发的 run id" >&2
+            return 1
+          }
+          BEFORE_DEV=$(latest_run dev)
+          gh workflow run build.yaml --repo "$GITHUB_REPOSITORY" --ref dev \
+            -f boards=h96-max-m9 -f publish=false -f run_tests=false
+          DEV_RUN=$(capture_new dev "$BEFORE_DEV")
+          BEFORE_VEN=$(latest_run vendor_6.1.172)
+          gh workflow run build.yaml --repo "$GITHUB_REPOSITORY" --ref vendor_6.1.172 \
+            -f boards=h96-max-m9 -f publish=false -f run_tests=false
+          VEN_RUN=$(capture_new vendor_6.1.172 "$BEFORE_VEN")
+          echo "dev build run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$DEV_RUN"
+          echo "vendor build run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$VEN_RUN"
+          run_state() {
+            local i s
+            for i in 1 2 3; do
+              s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" --jq '"\(.status) \(.conclusion)"' 2>/dev/null || true)
+              if [ -n "$s" ] && [ "$s" != "null null" ]; then echo "$s"; return 0; fi
+              sleep 10
+            done
+            echo "transient transient"
+          }
+          while true; do
+            D=$(run_state "$DEV_RUN"); V=$(run_state "$VEN_RUN")
+            echo "$(date -u +%H:%M) dev[$D] vendor[$V]"
+            for s in "$D" "$V"; do
+              case "$s" in
+                "completed "*) [ "${s##* }" = "success" ] || { echo "构建失败: dev=$D vendor=$V"; exit 1; };;
+              esac
+            done
+            if [ "$D" = "completed success" ] && [ "$V" = "completed success" ]; then break; fi
+            sleep 300
+          done
+          echo "DEV_RUN_ID=$DEV_RUN" >> "$GITHUB_ENV"
+          echo "VEN_RUN_ID=$VEN_RUN" >> "$GITHUB_ENV"
       - name: Collect artifacts and publish
         run: |
           set -e
@@ -38,8 +97,8 @@ jobs:
                 "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$aid/zip" -o "$aname"
             done
           }
-          DEV_RUN=$(pick_run dev)
-          VEN_RUN=$(pick_run vendor_6.1.172)
+          DEV_RUN="${DEV_RUN_ID:-$(pick_run dev)}"
+          VEN_RUN="${VEN_RUN_ID:-$(pick_run vendor_6.1.172)}"
           [ -n "$DEV_RUN" ] && [ -n "$VEN_RUN" ] || { echo "找不到成功的双分支构建 run"; exit 1; }
           echo "dev run: $DEV_RUN / vendor run: $VEN_RUN"
           DEV_SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$DEV_RUN" --jq .head_sha)
